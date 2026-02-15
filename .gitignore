@@ -1,0 +1,12 @@
+node_modules/
+flowcharts/
+from-claude/
+public/spacer-flow-chart.html
+package-lock.json
+server.log
+github_connect.txt
+spacer-units-roadmap.md
+unit-registry-layout.md
+data-model-per-parameter.md
+qa-checklist-unit-switching.md
+validation-rules.md

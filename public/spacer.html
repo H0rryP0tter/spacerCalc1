@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>Spacer Volume Calculation</title>
+  <style>
+    .noDisplay {
+      display: none
+    }
+
+    .visually-hidden {
+      position: absolute !important;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+      padding: 0;
+      margin: -1px
+    }
+
+    /* Required field indicator */
+    .required::after {
+      content: " *";
+      color: #d32f2f;
+      font-weight: bold;
+    }
+
+    .required-note {
+      font-size: 0.9em;
+      color: #666;
+      font-style: italic;
+      margin: 10px 0;
+      padding: 8px 12px;
+      background: #f5f5f5;
+      border-left: 3px solid #d32f2f;
+    }
+
+    table {
+      border-collapse: collapse;
+      margin: 10px 0;
+      width: auto
+    }
+
+    th,
+    td {
+      border: 1px solid #888;
+      padding: 6px;
+      vertical-align: middle;
+      text-align: left;
+      white-space: nowrap
+    }
+
+    caption {
+      font-weight: bold;
+      text-align: left;
+      margin-bottom: 4px
+    }
+
+    input[type="number"] {
+      width: 12ch;
+      max-width: 100%;
+      padding: 4px
+    }
+
+    input[type="text"] {
+      width: 18ch;
+      max-width: 100%;
+      padding: 4px
+    }
+
+    select.unit {
+      width: 12ch;
+      max-width: 100%;
+      padding: 4px
+    }
+
+    .w-code {
+      width: 14ch
+    }
+
+    .w-name {
+      width: 26ch
+    }
+
+    .w-lot {
+      width: 18ch
+    }
+
+    .w-num {
+      width: 12ch
+    }
+
+    .ctrlCol {
+      width: 42px;
+      text-align: center
+    }
+
+    .btn {
+      width: 26px;
+      height: 26px;
+      line-height: 1;
+      border: 1px solid #666;
+      background: #f3f3f3;
+      cursor: pointer
+    }
+
+    .btn[disabled] {
+      opacity: .6;
+      cursor: not-allowed
+    }
+
+    #kpiList {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      width: max-content;
+      max-width: 100%
+    }
+
+    .kpi-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border: 1px dashed #aaa;
+      padding: 6px;
+      width: max-content
+    }
+
+    .kpi-left {
+      min-width: 12em
+    }
+
+    .kpi-right {
+      display: inline-flex;
+      gap: 8px;
+      align-items: center
+    }
+
+    .kpi-val {
+      font-family: ui-monospace, Consolas, monospace
+    }
+
+    .invalid {
+      outline: 2px solid #e11;
+      background: #ffecec
+    }
+
+    /* Success feedback */
+    .success-banner {
+      display: none;
+      padding: 12px 16px;
+      margin: 16px 0;
+      background: #d4edda;
+      border: 1px solid #c3e6cb;
+      border-radius: 6px;
+      color: #155724;
+      font-weight: 500;
+      animation: slideIn 0.3s ease-out;
+    }
+
+    .success-banner.show {
+      display: block;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* input width normalization */
+    input[type="text"],
+    input[type="number"],
+    select {
+      max-width: 160px;
+      width: auto
+    }
+
+    .unit-picker,
+    [id*="Conc"],
+    [id*="Density"],
+    [id*="SG"] {
+      max-width: 110px
+    }
+
+    [id*="Name"],
+    [id*="Type"] {
+      max-width: 180px
+    }
+
+    table input,
+    table select {
+      width: 100%;
+      max-width: inherit
+    }
+
+    .unit-label {
+      white-space: nowrap;
+      padding: 0 4px
+    }
+
+    /* ===== Layout with right sidebar ===== */
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 1000px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .errors-panel {
+        position: static;
+        top: auto;
+      }
+    }
+
+    /* sticky, compact error panel */
+    .errors-panel {
+      position: sticky;
+      top: 12px;
+      max-height: calc(100vh - 24px);
+      overflow: auto;
+      padding: 10px 12px;
+      border: 1px solid #ddd;
+      background: #fffdf7;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .05);
+      border-radius: 6px;
+      min-height: 120px;
+    }
+
+    .errors-panel h3 {
+      margin: 0 0 6px;
+      font-size: 1rem;
+    }
+
+    .err-section {
+      margin: 8px 0;
+    }
+
+    .err-section h4 {
+      margin: 6px 0;
+      font-size: .95rem;
+      font-weight: 600;
+    }
+
+    .err-section ul {
+      margin: 0;
+      padding-left: 16px;
+    }
+
+    .err-section li {
+      margin: 4px 0;
+    }
+
+    /* inline box under chemicals */
+    .err-inline {
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-left: 3px solid #e5a300;
+      background: #fff7e6;
+      display: none;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="layout">
+    <div class="main-col">
+      <form id="spacerForm">
+        <!-- ===== A. Fluid Properties ===== -->
+        <table id="tableA" border="1" cellspacing="0" cellpadding="6">
+          <caption>Fluid Properties</caption>
+          <tr>
+            <th><label for="fluidName">Fluid Name</label></th>
+            <td><input type="text" id="fluidName" class="w-name" placeholder="Spacer A" /></td>
+          </tr>
+          <tr>
+            <th><label for="densityVal">Density</label></th>
+            <td>
+              <input type="number" id="densityVal" class="w-num" step="0.0001" placeholder="1.10" />
+              <select id="densityUnit" class="unit" aria-label="Density unit">
+                <option value="sg" selected>SG</option>
+                <option value="kg_m3">kg/m³</option>
+                <option value="g_l">g/L</option>
+                <option value="lb_gal">lb/gal (US)</option>
+                <option value="lb_ft3">lb/ft³</option>
+              </select>
+            </td>
+          </tr>
+          <tr>
+            <th><label for="mixFluidConc" class="required">Mix Fluid Concentration</label></th>
+            <td>
+              <input type="number" id="mixFluidConc" class="w-num" step="0.001" placeholder="0" required aria-required="true" />
+              <select id="mixFluidConcUnit" class="unit" aria-label="Mix fluid concentration unit">
+                <option value="l_m3" selected>L/m³</option>
+                <option value="gal_bbl">gal/bbl</option>
+                <option value="m3_m3">m³/m³</option>
+                <option value="gal_gal">gal/gal</option>
+              </select>
+            </td>
+          </tr>
+          <tr>
+            <th><label for="mixWaterConc">Mix Water Concentration</label></th>
+            <td>
+              <input type="number" id="mixWaterConc" class="w-num" step="0.001" placeholder="0" />
+              <select id="mixWaterConcUnit" class="unit" aria-label="Mix water concentration unit">
+                <option value="l_m3" selected>L/m³</option>
+                <option value="gal_bbl">gal/bbl</option>
+                <option value="m3_m3">m³/m³</option>
+                <option value="gal_gal">gal/gal</option>
+              </select>
+            </td>
+          </tr>
+          <tr>
+            <th><label for="solidsVolPercent">Solids Vol. Fraction (%)</label></th>
+            <td>
+              <input type="number" id="solidsVolPercent" class="w-num" step="0.1" min="0" max="100" placeholder="0.0" />
+              <span class="unit-label">%</span>
+            </td>
+          </tr>
+        </table>
+
+        <div class="required-note">* Required field</div>
+
+        <!-- ===== B. Fluid Chemical Details (dynamic) ===== -->
+        <table id="tableB" border="1" cellspacing="0" cellpadding="6">
+          <caption>Fluid Chemical Details</caption>
+          <thead>
+            <tr>
+              <th class="ctrlCol" aria-label="Row controls"></th>
+              <th>Chemical Code<span style="color:#d32f2f;font-size:0.85em;"> *</span></th>
+              <th>Chemical Name</th>
+              <th id="colPhase">Phase<span style="color:#d32f2f;font-size:0.85em;"> *</span></th>
+              <th>Concentration<span style="color:#d32f2f;font-size:0.85em;"> *</span></th>
+              <th id="colUnitB">Unit<span style="color:#d32f2f;font-size:0.85em;"> *</span></th>
+              <th>LOT Number</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-row="1">
+              <td class="ctrlCol">
+                <button type="button" class="btn btn-plus" aria-label="Add row below">+</button>
+              </td>
+              <td><input type="text" id="chemCode1" class="w-code" placeholder="Code #1" /></td>
+              <td><input type="text" id="chemName1" class="w-name" placeholder="Chemical #1 Name" /></td>
+              <td>
+                <label for="chemPhase1" class="visually-hidden">Phase</label>
+                <select id="chemPhase1" class="unit" aria-labelledby="colPhase" style="width:10ch">
+                  <option value="liquid" selected>Liquid</option>
+                  <option value="solid">Solid</option>
+                </select>
+              </td>
+              <td><input type="number" id="chemConc1" class="w-num" step="0.001" placeholder="1.0" /></td>
+              <td>
+                <select id="chemUnit1" class="unit" aria-labelledby="colUnitB" data-phase="liquid">
+                  <option value="l_m3" selected>L/m³</option>
+                  <option value="gal_bbl">gal/bbl</option>
+                  <option value="m3_m3">m³/m³</option>
+                  <option value="gal_gal">gal/gal</option>
+                </select>
+              </td>
+              <td><input type="text" id="chemLot1" class="w-lot" placeholder="LOT #1" /></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="required-note" style="font-size: 0.85em;">
+          * Required when row is created (contains any data)
+        </div>
+
+        <!-- inline errors right below the Chemicals table -->
+        <div id="errorsChemInline" class="err-inline" aria-live="polite"></div>
+
+        <!-- ===== C. Mixing Water Details ===== -->
+        <table id="tableC" border="1" cellspacing="0" cellpadding="6">
+          <caption>Mixing Water Details</caption>
+          <tr>
+            <th><label for="waterType">Water Type</label></th>
+            <td><input type="text" id="waterType" class="w-name" placeholder="Drill Water" /></td>
+          </tr>
+          <tr>
+            <th><label for="waterDensityVal">Water Density</label></th>
+            <td>
+              <input type="number" id="waterDensityVal" class="w-num" step="0.0001" placeholder="1.00" />
+              <select id="waterDensityUnit" class="unit" aria-label="Water density unit">
+                <option value="sg" selected>SG</option>
+                <option value="kg_m3">kg/m³</option>
+                <option value="g_l">g/L</option>
+                <option value="lb_gal">lb/gal (US)</option>
+                <option value="lb_ft3">lb/ft³</option>
+              </select>
+            </td>
+          </tr>
+          <tr>
+            <th><label for="waterConc" class="required">Water Concentration</label></th>
+            <td>
+              <input type="number" id="waterConc" class="w-num" step="0.001" placeholder="0" required aria-required="true" />
+              <select id="waterConcUnit" class="unit" aria-label="Water concentration unit">
+                <option value="l_m3" selected>L/m³</option>
+                <option value="gal_bbl">gal/bbl</option>
+                <option value="m3_m3">m³/m³</option>
+                <option value="gal_gal">gal/gal</option>
+              </select>
+            </td>
+          </tr>
+        </table>
+
+        <!-- ===== D. Mixing Pit Details ===== -->
+        <table id="tableD" border="1" cellspacing="0" cellpadding="6">
+          <caption>Mixing Pit Details</caption>
+          <tr>
+            <th><label for="pitName">Pit Name</label></th>
+            <td><input type="text" id="pitName" class="w-name" placeholder="Main Pit" /></td>
+          </tr>
+          <tr>
+            <th><label for="pitCapacityVal">Pit Capacity</label></th>
+            <td>
+              <input type="number" id="pitCapacityVal" class="w-num" step="0.001" placeholder="10" />
+              <select id="pitCapacityUnit" class="unit" aria-label="Pit capacity unit">
+                <option value="m3" selected>m³</option>
+                <option value="bbl">bbl</option>
+                <option value="gal">gal (US)</option>
+                <option value="L">L</option>
+                <option value="ft3">ft³</option>
+              </select>
+            </td>
+          </tr>
+          <tr>
+            <th><label for="pitDeadVal">Pit Dead Volume</label></th>
+            <td>
+              <input type="number" id="pitDeadVal" class="w-num" step="0.001" placeholder="0.5" />
+              <select id="pitDeadUnit" class="unit" aria-label="Pit dead unit">
+                <option value="m3" selected>m³</option>
+                <option value="bbl">bbl</option>
+                <option value="gal">gal (US)</option>
+                <option value="L">L</option>
+                <option value="ft3">ft³</option>
+              </select>
+            </td>
+          </tr>
+        </table>
+
+        <!-- ===== E. Field Mixing ===== -->
+        <table id="tableE" border="1" cellspacing="0" cellpadding="6">
+          <caption>Field Mixing</caption>
+          <tr>
+            <th><label for="pumpableVal" class="required">Pumpable Volume</label></th>
+            <td>
+              <input type="number" id="pumpableVal" class="w-num" step="0.001" placeholder="9.5" required aria-required="true" />
+              <select id="pumpableUnit" class="unit" aria-label="Pumpable unit">
+                <option value="m3" selected>m³</option>
+                <option value="bbl">bbl</option>
+                <option value="gal">gal (US)</option>
+                <option value="L">L</option>
+                <option value="ft3">ft³</option>
+              </select>
+            </td>
+          </tr>
+          <tr>
+            <th><label for="totalVal">Total Volume</label></th>
+            <td>
+              <input type="number" id="totalVal" class="w-num" step="0.001" placeholder="10.0" readonly />
+              <select id="totalUnit" class="unit" aria-label="Total unit">
+                <option value="m3" selected>m³</option>
+                <option value="bbl">bbl</option>
+                <option value="gal">gal (US)</option>
+                <option value="L">L</option>
+                <option value="ft3">ft³</option>
+              </select>
+            </td>
+          </tr>
+        </table>
+
+        <!-- ===== F. Field Quantities (KPI block) ===== -->
+        <table id="tableF" border="1" cellspacing="0" cellpadding="6" style="display:none">
+          <caption>Field Quantities of Water &amp; Chemicals</caption>
+        </table>
+
+        <div style="margin: 16px 0; padding: 12px; background: #f8f9fa; border-radius: 6px;">
+          <label for="outDp" style="font-weight: 500;">
+            <span role="img" aria-label="Settings">⚙️</span> 
+            Output decimal places (affects all calculated values):
+          </label>
+          <select id="outDp" class="unit" style="width:6ch; margin-left: 8px;">
+            <option value="0">0</option>
+            <option value="1">1</option>
+            <option value="2" selected>2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+          </select>
+        </div>
+
+        <!-- Success feedback banner -->
+        <div id="successBanner" class="success-banner" role="status" aria-live="polite">
+          ✓ Calculations complete! All field quantities updated.
+        </div>
+
+        <div id="kpiList"></div>
+      </form>
+    </div>
+
+    <!-- sticky right-side error panel -->
+    <aside id="errorsPanel" class="errors-panel" aria-live="polite">
+      <h3>Validation Status</h3>
+      <p style="margin: 0 0 12px; font-size: 0.85em; color: #666;">
+        Real-time validation of your inputs. Errors shown in red, valid sections in green.
+      </p>
+
+      <section class="err-section" data-sec="A">
+        <h4>Fluid Properties</h4>
+        <ul id="errListA"></ul>
+      </section>
+
+      <section class="err-section" data-sec="C">
+        <h4>Mixing Water</h4>
+        <ul id="errListC"></ul>
+      </section>
+
+      <section class="err-section" data-sec="D">
+        <h4>Pit &amp; Field Mixing</h4>
+        <ul id="errListD"></ul>
+      </section>
+
+      <section class="err-section" data-sec="B">
+        <h4>Chemicals</h4>
+        <ul id="errListB"></ul>
+      </section>
+    </aside>
+  </div>
+
+  <script>
+    /* ===== Feature flags ===== */
+    const SHOW_ERRORS = true; // turn UI validation display on
+
+    /* ===== Constants & Configuration ===== */
+    const VALIDATION_LIMITS = {
+      // Density limits (kg/m³)
+      DENSITY_MIN: 1000,        // Minimum fluid density (water baseline)
+      DENSITY_MAX: 5000,        // Maximum fluid density (safety limit)
+      WATER_DENSITY_MIN: 1000,  // Minimum water density (pure water)
+      WATER_DENSITY_MAX: 2500,  // Maximum water density (brine)
+      
+      // Volume/Concentration limits
+      SOLIDS_VOL_MIN: 0,        // Minimum solids volume fraction (%)
+      SOLIDS_VOL_MAX: 100,      // Maximum solids volume fraction (%)
+      
+      // General numeric limits
+      NUMERIC_MIN: 0,           // Minimum for non-negative values
+      NUMERIC_MAX: Infinity,    // No upper limit for most values
+    };
+
+    const DEFAULT_PRECISION = 2;  // Default decimal places for output
+
+    /* ===== State Management ===== */
+    // Encapsulated state for unit preferences (instead of window globals)
+    const AppState = {
+      lastUnitLiquid: 'l_m3',
+      lastUnitSolid: 'kg_m3',
+      
+      getLastUnit: function(phase) {
+        return phase === 'solid' ? this.lastUnitSolid : this.lastUnitLiquid;
+      },
+      
+      setLastUnit: function(phase, unit) {
+        if (phase === 'solid') {
+          this.lastUnitSolid = unit;
+        } else {
+          this.lastUnitLiquid = unit;
+        }
+      }
+    };
+
+    /* ===== Units registry (SI backbone) ===== */
+    const U = {
+      volume: { // SI: m3
+        m3: { toSI: v => v, fromSI: v => v },
+        L: { toSI: v => v / 1000, fromSI: v => v * 1000 },
+        gal: { toSI: v => v * 0.003785411784, fromSI: v => v / 0.003785411784 },
+        bbl: { toSI: v => v * 0.158987294928, fromSI: v => v / 0.158987294928 },
+        ft3: { toSI: v => v * 0.028316846592, fromSI: v => v / 0.028316846592 }
+      },
+      mass: { // SI: kg
+        kg: { toSI: v => v, fromSI: v => v },
+        lb: { toSI: v => v * 0.45359237, fromSI: v => v / 0.45359237 },
+        tonne: { toSI: v => v * 1000, fromSI: v => v / 1000 }
+      },
+      density: { // SI: kg/m3
+        sg: { toSI: v => v * 1000, fromSI: v => v / 1000 },
+        kg_m3: { toSI: v => v, fromSI: v => v },
+        g_l: { toSI: v => v, fromSI: v => v }, // 1 g/L == 1 kg/m3
+        lb_gal: { toSI: v => v * 119.8264273, fromSI: v => v / 119.8264273 },
+        lb_ft3: { toSI: v => v * 16.01846337, fromSI: v => v / 16.01846337 }
+      },
+      conc_liq: { // base: L/m3
+        l_m3: { toBaseLpm3: v => v, fromBaseLpm3: v => v },
+        gal_bbl: { toBaseLpm3: v => v * (3.785411784 / 0.158987294928), fromBaseLpm3: v => v / (3.785411784 / 0.158987294928) },
+        m3_m3: { toBaseLpm3: v => v * 1000, fromBaseLpm3: v => v / 1000 },
+        gal_gal: { toBaseLpm3: v => v * 1000, fromBaseLpm3: v => v / 1000 }
+      },
+      conc_sol: { // SI: kg/m3
+        kg_m3: { toSI: v => v, fromSI: v => v },
+        lb_bbl: { toSI: v => v * 0.45359237 / 0.158987294928, fromSI: v => v * 0.158987294928 / 0.45359237 },
+        lb_ft3: { toSI: v => v * 0.45359237 / 0.028316846592, fromSI: v => v * 0.028316846592 / 0.45359237 },
+        lb_gal: { toSI: v => v * 0.45359237 / 0.003785411784, fromSI: v => v * 0.003785411784 / 0.45359237 },
+        kg_L: { toSI: v => v * 1000, fromSI: v => v / 1000 },
+        MT_m3: { toSI: v => v * 1000, fromSI: v => v / 1000 }
+      }
+    };
+
+    /* ===== Helpers ===== */
+    const $ = s => document.querySelector(s);
+    const $$ = s => Array.from(document.querySelectorAll(s));
+    const num = v => { const x = Number(v); return Number.isFinite(x) ? x : 0; }
+    const fmtDp = v => {
+      const dp = Number($('#outDp')?.value || DEFAULT_PRECISION);
+      return Number.isFinite(v) ? (+v).toFixed(dp) : '';
+    };
+
+    /* ===== Section B: dynamic rows (+ / - ; Enter to add) ===== */
+    (function initChemRows() {
+      const tbody = $('#tableB tbody');
+      function rows() { return Array.from(tbody.querySelectorAll('tr')); }
+
+      function reindex() {
+        rows().forEach((tr, i) => {
+          const n = i + 1; tr.dataset.row = n;
+          setId(tr, 'chemCode', n); setId(tr, 'chemName', n);
+          setId(tr, 'chemPhase', n); setId(tr, 'chemConc', n);
+          setId(tr, 'chemUnit', n); setId(tr, 'chemLot', n);
+
+          let minus = tr.querySelector('.btn-minus');
+          if (!minus) {
+            minus = document.createElement('button');
+            minus.type = 'button'; minus.textContent = '-';
+            minus.className = 'btn btn-minus'; minus.title = 'Delete row';
+            tr.cells[0].appendChild(minus);
+          }
+          minus.onclick = () => delRow(tr);
+          minus.style.display = (n === 1) ? 'none' : 'inline-block';
+
+          const plus = tr.querySelector('.btn-plus'); if (plus) plus.onclick = () => addBelow(tr);
+
+          syncUnitListToPhase(tr.querySelector('#chemPhase' + n), tr.querySelector('#chemUnit' + n));
+          wireRow(tr);
+        });
+      }
+      function setId(tr, base, nm) { const el = tr.querySelector(`[id^="${base}"]`); if (el) el.id = base + nm; }
+      function addBelow(tr) {
+        const clone = tr.cloneNode(true);
+        clone.querySelectorAll('input[type="text"],input[type="number"]').forEach(i => i.value = '');
+        const phaseSel = clone.querySelector('[id^="chemPhase"]');
+        const unitSel = clone.querySelector('[id^="chemUnit"]');
+        if (phaseSel) phaseSel.value = 'liquid';
+        if (unitSel) unitSel.value = AppState.getLastUnit('liquid');
+        wireRow(clone);
+        tr.after(clone); reindex(); compute(); validateAll();
+      }
+      function delRow(tr) {
+        if (+tr.dataset.row === 1) return;
+        tr.remove(); reindex(); compute(); validateAll();
+      }
+      function syncUnitListToPhase(phaseSel, unitSel) {
+        if (!phaseSel || !unitSel) return;
+        const phase = phaseSel.value; const prev = unitSel.value;
+        if (phase === 'solid') {
+          unitSel.innerHTML = `
+          <option value="kg_m3">kg/m³</option>
+          <option value="lb_bbl">lb/bbl</option>
+          <option value="lb_gal">lb/gal</option>
+          <option value="lb_ft3">lb/ft³</option>
+          <option value="kg_L">kg/L</option>
+          <option value="MT_m3">MT/m³</option>`;
+          unitSel.value = ['kg_m3', 'lb_bbl', 'lb_gal', 'lb_ft3', 'kg_L', 'MT_m3'].includes(prev) ? prev : AppState.getLastUnit('solid');
+        } else {
+          unitSel.innerHTML = `
+          <option value="l_m3">L/m³</option>
+          <option value="gal_bbl">gal/bbl</option>
+          <option value="m3_m3">m³/m³</option>
+          <option value="gal_gal">gal/gal</option>`;
+          unitSel.value = ['l_m3', 'gal_bbl', 'm3_m3', 'gal_gal'].includes(prev) ? prev : AppState.getLastUnit('liquid');
+        }
+      }
+      function wireRow(tr) {
+        tr.querySelectorAll('input,select').forEach(el => {
+          if (el._wired) return;              // ✅ prevent duplicate wiring
+
+          el.addEventListener('input', e => {
+            if (e.target.id.startsWith('chemPhase')) {
+              const row = e.target.closest('tr');
+              syncUnitListToPhase(
+                row.querySelector('[id^="chemPhase"]'),
+                row.querySelector('[id^="chemUnit"]')
+              );
+            }
+            updateChemicalRowRequirements(tr);
+            compute(); validateAll();
+          });
+
+          el.addEventListener('change', e => {
+            if (e.target.id.startsWith('chemUnit')) {
+              const row = e.target.closest('tr');
+              const phase = row.querySelector('[id^="chemPhase"]')?.value || 'liquid';
+              AppState.setLastUnit(phase, e.target.value);
+            }
+            if (e.target.id.startsWith('chemPhase')) {
+              const row = e.target.closest('tr');
+              const unitSel = row.querySelector('[id^="chemUnit"]');
+              const phase = row.querySelector('[id^="chemPhase"]').value;
+              unitSel.value = AppState.getLastUnit(phase);
+            }
+            updateChemicalRowRequirements(tr);
+            compute(); validateAll();
+          });
+
+          el._wired = true;                   // ✅ mark as wired
+        });
+
+        const lot = tr.querySelector('[id^="chemLot"]');
+        if (lot && !lot._enterHooked) {
+          lot.addEventListener('keydown', e => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              addBelow(tr);
+              const next = tr.nextElementSibling;
+              if (next) next.querySelector('[id^="chemCode"]')?.focus();
+            }
+          });
+          lot._enterHooked = true;
+        }
+      }
+      
+      // Check if any field in a chemical row has data
+      function updateChemicalRowRequirements(tr) {
+        const code = tr.querySelector('[id^="chemCode"]');
+        const name = tr.querySelector('[id^="chemName"]');
+        const phase = tr.querySelector('[id^="chemPhase"]');
+        const conc = tr.querySelector('[id^="chemConc"]');
+        const unit = tr.querySelector('[id^="chemUnit"]');
+        const lot = tr.querySelector('[id^="chemLot"]');
+        
+        // Check if any field has data (excluding phase and unit which have defaults)
+        const hasData = (code?.value || '').trim() !== '' || 
+                       (name?.value || '').trim() !== '' || 
+                       (conc?.value || '').trim() !== '' || 
+                       (lot?.value || '').trim() !== '';
+        
+        // Make Code, Phase, Concentration, Unit required if row has any data
+        const requiredFields = [code, phase, conc, unit];
+        
+        requiredFields.forEach((el) => {
+          if (el) {
+            if (hasData) {
+              el.setAttribute('required', 'required');
+              el.setAttribute('aria-required', 'true');
+            } else {
+              el.removeAttribute('required');
+              el.removeAttribute('aria-required');
+            }
+          }
+        });
+      }
+      reindex();
+    })();
+
+    /* ===== Compute with SI backbone & KPI order ===== */
+    function compute() {
+      // Calculate volumes in m³ (SI units)
+      const pumpable_m3 = U.volume[$('#pumpableUnit').value].toSI(num($('#pumpableVal').value));
+      const pitDead_m3 = U.volume[$('#pitDeadUnit').value].toSI(num($('#pitDeadVal').value));
+      const totalVolume_m3 = pumpable_m3 + pitDead_m3;
+      $('#totalVal').value = fmtDp(U.volume[$('#totalUnit').value].fromSI(totalVolume_m3));
+
+      // Calculate mix fluid total (L/m³ base, convert to m³)
+      const mixFluidConc_Lpm3 = U.conc_liq[$('#mixFluidConcUnit').value].toBaseLpm3(num($('#mixFluidConc').value));
+      const mixFluidVolume_m3 = (mixFluidConc_Lpm3 * totalVolume_m3) / 1000;
+
+      // Calculate water total (label reflects water type)
+      const waterType = ($('#waterType')?.value || '').trim();
+      const waterLabel = waterType ? `${waterType} Total` : 'Water Total';
+      const waterConc_Lpm3 = U.conc_liq[$('#waterConcUnit').value].toBaseLpm3(num($('#waterConc').value));
+      const waterVolume_m3 = (waterConc_Lpm3 * totalVolume_m3) / 1000;
+
+      const list = $('#kpiList'); list.innerHTML = '';
+
+      function addKPI(label, siValue, kind) {
+        const row = document.createElement('div'); row.className = 'kpi-row';
+        const left = document.createElement('div'); left.className = 'kpi-left'; left.textContent = label;
+        const right = document.createElement('div'); right.className = 'kpi-right';
+        const val = document.createElement('span'); val.className = 'kpi-val';
+        const sel = document.createElement('select'); sel.className = 'unit'; sel.setAttribute('aria-label', 'Output unit');
+
+        if (kind === 'liquid') {
+          sel.innerHTML = `<option value="m3">m³</option><option value="bbl">bbl</option><option value="gal">gal</option><option value="L">L</option><option value="ft3">ft³</option>`;
+        } else {
+          sel.innerHTML = `<option value="kg">kg</option><option value="lb">lb</option><option value="tonne">tonne</option>`;
+        }
+        function render() {
+          if (kind === 'liquid') val.textContent = fmtDp(U.volume[sel.value].fromSI(siValue));
+          else val.textContent = fmtDp(U.mass[sel.value].fromSI(siValue));
+        }
+        sel.addEventListener('change', render);
+        render();
+
+        right.appendChild(val); right.appendChild(sel);
+        row.appendChild(left); row.appendChild(right);
+        list.appendChild(row);
+      }
+
+      // 1) Mix Fluid Total
+      addKPI('Mix Fluid Total', mixFluidVolume_m3, 'liquid');
+      // 2) Water Total
+      addKPI(waterLabel, waterVolume_m3, 'liquid');
+      // 3) Chemicals (mirror B, phase-aware)
+      const chemRows = Array.from(document.querySelectorAll('#tableB tbody tr'));
+      chemRows.forEach(tr => {
+        const code = (tr.querySelector('[id^="chemCode"]')?.value || '').trim();
+        const name = (tr.querySelector('[id^="chemName"]')?.value || '').trim();
+        const phase = (tr.querySelector('[id^="chemPhase"]')?.value || 'liquid');
+        const concValue = num(tr.querySelector('[id^="chemConc"]')?.value);
+        const unit = (tr.querySelector('[id^="chemUnit"]')?.value || (phase === 'liquid' ? 'l_m3' : 'kg_m3'));
+
+        if (phase === 'liquid') {
+          const conc_Lpm3 = U.conc_liq[unit]?.toBaseLpm3(concValue) || 0;
+          const quantity_m3 = (conc_Lpm3 * totalVolume_m3) / 1000;
+          addKPI(`${name || 'Chemical'} (${code || '-'})`, quantity_m3, 'liquid');
+        } else {
+          const conc_SI = U.conc_sol[unit]?.toSI(concValue) || 0;
+          const quantity_kg = conc_SI * totalVolume_m3;
+          addKPI(`${name || 'Chemical'} (${code || '-'})`, quantity_kg, 'solid');
+        }
+      });
+
+      // Show success feedback if there are valid calculations
+      showSuccessFeedback();
+    }
+
+    /* ===== Success feedback ===== */
+    let successTimeout;
+    function showSuccessFeedback() {
+      const banner = $('#successBanner');
+      if (!banner) return;
+
+      // Check if we have meaningful data
+      const hasData = $('#pumpableVal').value || $('#pitCapacityVal').value;
+      if (!hasData) return;
+
+      // Clear any existing timeout
+      clearTimeout(successTimeout);
+
+      // Show the banner
+      banner.classList.add('show');
+
+      // Hide after 3 seconds
+      successTimeout = setTimeout(() => {
+        banner.classList.remove('show');
+      }, 3000);
+    }
+
+    /* ===== Validation (sectioned, visible) ===== */
+    (function () {
+      // sectioned error buckets: A=Fluid, B=Chemicals, C=Mix Water, D=Pit&Field
+      const ERR_BUCKETS = {
+        A: document.getElementById('errListA'),
+        B: document.getElementById('errListB'),
+        C: document.getElementById('errListC'),
+        D: document.getElementById('errListD'),
+      };
+      const ERR_INLINE_CHEM = document.getElementById('errorsChemInline');
+
+      function clearMsgs() {
+        Object.values(ERR_BUCKETS).forEach(ul => { if (ul) ul.innerHTML = ''; });
+        if (ERR_INLINE_CHEM) { ERR_INLINE_CHEM.innerHTML = ''; ERR_INLINE_CHEM.style.display = 'none'; }
+        document.querySelectorAll('.err-section').forEach(sec => {
+          const ul = sec.querySelector('ul'); sec.style.display = (ul && ul.children.length) ? '' : 'none';
+        });
+      }
+
+      function updateValidationStatus() {
+        // Check if there are any errors
+        const hasErrors = Array.from(Object.values(ERR_BUCKETS)).some(ul => ul && ul.children.length > 0);
+        const panel = document.getElementById('errorsPanel');
+        
+        if (!hasErrors && panel) {
+          // Show "all valid" message in each section
+          Object.entries(ERR_BUCKETS).forEach(([key, ul]) => {
+            if (ul && ul.children.length === 0) {
+              const li = document.createElement('li');
+              li.textContent = '✓ All valid';
+              li.style.color = '#28a745';
+              li.style.fontWeight = '500';
+              ul.appendChild(li);
+            }
+          });
+          // Show all sections when everything is valid
+          document.querySelectorAll('.err-section').forEach(sec => {
+            sec.style.display = '';
+          });
+        }
+      }
+
+      function pushMsg(secKey, text, { alsoInlineChem = false } = {}) {
+        if (!SHOW_ERRORS || !text) return;
+        const ul = ERR_BUCKETS[secKey]; if (!ul) return;
+        const li = document.createElement('li');
+        li.textContent = text;
+        ul.appendChild(li);
+        if (alsoInlineChem && ERR_INLINE_CHEM) {
+          const p = document.createElement('div');
+          p.textContent = text;
+          ERR_INLINE_CHEM.appendChild(p);
+          ERR_INLINE_CHEM.style.display = 'block';
+        }
+      }
+
+      function markInvalid(el, ok, msg, secKey, mirrorChem = false) {
+        if (!el) return;
+        el.classList.toggle('invalid', !ok);
+        el.title = (!ok && SHOW_ERRORS && msg) ? msg : '';
+        if (!ok && msg && SHOW_ERRORS) pushMsg(secKey, msg, { alsoInlineChem: mirrorChem });
+      }
+
+      function alphaSpaceOK(str) { return /^[A-Za-z ]*$/.test(str); }
+      function asciiPrintableOK(str) { return /^[\x20-\x7E]*$/.test(str); }
+
+      // parseDec: Parse decimal numbers with validation
+      // Scientific notation (e.g., 1e3, 2.5E-2) is rejected to prevent user confusion
+      // in industrial/field contexts where explicit decimal notation is standard
+      const parseDec = (el, { min = 0, max = Infinity, clamp = false, fallback = 0, label = '' } = {}) => {
+        if (!el) return { value: 0, ok: true };
+        
+        let v = (el.value || '').toString().trim();
+        
+        // Handle empty input
+        if (v === '') {
+          markInvalid(el, true, '', 'A');
+          return { value: fallback, ok: true };
+        }
+        
+        // Normalize decimal separator (replace comma with period)
+        v = v.replace(',', '.');
+        
+        // Check for invalid characters and patterns
+        const invalidPatterns = [
+          /[eE]/, // scientific notation
+          /\.\./,  // multiple consecutive dots
+          /^[+-]?\.\./, // multiple dots at start
+          /\.\d*\./, // multiple dots anywhere
+        ];
+        
+        for (const pattern of invalidPatterns) {
+          if (pattern.test(v)) {
+            markInvalid(el, false, `${label || el.id}: invalid number format - treated as ${fallback}`, 'A');
+            if (clamp) el.value = String(fallback);
+            return { value: fallback, ok: false };
+          }
+        }
+        
+        // Check for valid number format (optional sign, digits, optional decimal point and digits)
+        if (!/^[+-]?(\d+\.?\d*|\d*\.\d+)$/.test(v)) {
+          markInvalid(el, false, `${label || el.id}: invalid number format - treated as ${fallback}`, 'A');
+          if (clamp) el.value = String(fallback);
+          return { value: fallback, ok: false };
+        }
+        
+        const n = parseFloat(v);
+        
+        // Check if parsing resulted in a valid finite number
+        if (!Number.isFinite(n)) {
+          markInvalid(el, false, `${label || el.id}: invalid number - treated as ${fallback}`, 'A');
+          if (clamp) el.value = String(fallback);
+          return { value: fallback, ok: false };
+        }
+        
+        // Check range
+        if (n < min || n > max) {
+          const clamped = Math.min(Math.max(n, min), max);
+          markInvalid(el, false, `${label || el.id}: out of range (${min}-${max})`, 'A');
+          if (clamp) { 
+            el.value = String(clamped); 
+            return { value: clamped, ok: false }; 
+          }
+          return { value: n, ok: false };
+        }
+        
+        markInvalid(el, true, '', 'A');
+        return { value: n, ok: true };
+      };
+
+      function validateAll() {
+        clearMsgs();
+
+        // ---- Fluid Properties (A) ----
+        const densityValEl = $('#densityVal');
+        const densityUnitEl = $('#densityUnit');
+        const densityValue = parseDec(densityValEl, { 
+          min: VALIDATION_LIMITS.NUMERIC_MIN, 
+          max: VALIDATION_LIMITS.DENSITY_MAX, 
+          label: 'Fluid Density' 
+        }).value;
+        const densitySI = U.density[densityUnitEl.value].toSI(densityValue); // kg/m³
+        const densityOK = densitySI >= VALIDATION_LIMITS.DENSITY_MIN && densitySI <= VALIDATION_LIMITS.DENSITY_MAX;
+        markInvalid(densityValEl, densityOK, densityOK ? '' : `Density must be between ${VALIDATION_LIMITS.DENSITY_MIN} and ${VALIDATION_LIMITS.DENSITY_MAX} kg/m³ (≥ water)`, 'A');
+
+        const mixFluidValue = parseDec($('#mixFluidConc'), { min: VALIDATION_LIMITS.NUMERIC_MIN, label: 'Mix Fluid Conc' }).value;
+        const mixWaterValue = parseDec($('#mixWaterConc'), { min: VALIDATION_LIMITS.NUMERIC_MIN, label: 'Mix Water Conc' }).value;
+        const mixFluidConc_Lpm3 = U.conc_liq[$('#mixFluidConcUnit').value].toBaseLpm3(mixFluidValue);
+        const mixWaterConc_Lpm3 = U.conc_liq[$('#mixWaterConcUnit').value].toBaseLpm3(mixWaterValue);
+        const waterFluidRatioOK = mixWaterConc_Lpm3 <= mixFluidConc_Lpm3;
+        markInvalid($('#mixWaterConc'), waterFluidRatioOK, waterFluidRatioOK ? '' : 'Water Conc must not exceed Mix Fluid Conc', 'A');
+
+        const solidsVolPercent = parseDec($('#solidsVolPercent'), { 
+          min: VALIDATION_LIMITS.SOLIDS_VOL_MIN, 
+          max: VALIDATION_LIMITS.SOLIDS_VOL_MAX, 
+          label: 'Solids Vol. Fraction (%)' 
+        }).value;
+
+        // ---- Mixing Water (C) ----
+        const waterTypeEl = $('#waterType');
+        const waterTypeVal = (waterTypeEl?.value || '');
+        const waterTypeOK = alphaSpaceOK(waterTypeVal);
+        markInvalid(waterTypeEl, waterTypeOK, waterTypeOK ? '' : 'Water Type: only letters and spaces allowed', 'C');
+
+        const waterDensityValue = parseDec($('#waterDensityVal'), { 
+          min: VALIDATION_LIMITS.NUMERIC_MIN, 
+          max: VALIDATION_LIMITS.WATER_DENSITY_MAX, 
+          label: 'Water Density' 
+        }).value;
+        const waterDensitySI = U.density[$('#waterDensityUnit').value].toSI(waterDensityValue);
+        const waterDensityOK = waterDensitySI >= VALIDATION_LIMITS.WATER_DENSITY_MIN && waterDensitySI <= VALIDATION_LIMITS.WATER_DENSITY_MAX;
+        markInvalid($('#waterDensityVal'), waterDensityOK, waterDensityOK ? '' : `Water density must be ≥ ${VALIDATION_LIMITS.WATER_DENSITY_MIN} kg/m³ and ≤ ${VALIDATION_LIMITS.WATER_DENSITY_MAX} kg/m³`, 'C');
+
+        const waterConcValue = parseDec($('#waterConc'), { min: VALIDATION_LIMITS.NUMERIC_MIN, label: 'Water Conc' }).value;
+        const waterConc_Lpm3 = U.conc_liq[$('#waterConcUnit').value].toBaseLpm3(waterConcValue);
+        const waterVsFluidOK = waterConc_Lpm3 <= mixFluidConc_Lpm3;
+        markInvalid($('#waterConc'), waterVsFluidOK, waterVsFluidOK ? '' : 'Water Conc must not exceed Mix Fluid Conc', 'C');
+
+        // ---- Pit & Field (D) ----
+        const pitCapacityValue = parseDec($('#pitCapacityVal'), { min: VALIDATION_LIMITS.NUMERIC_MIN, label: 'Pit Capacity' }).value;
+        const pitCapacity_m3 = U.volume[$('#pitCapacityUnit').value].toSI(pitCapacityValue);
+        const pitDeadValue = parseDec($('#pitDeadVal'), { min: VALIDATION_LIMITS.NUMERIC_MIN, label: 'Pit Dead Volume' }).value;
+        const pitDead_m3 = U.volume[$('#pitDeadUnit').value].toSI(pitDeadValue);
+        const pitDeadOK = pitDead_m3 <= pitCapacity_m3;
+        markInvalid($('#pitDeadVal'), pitDeadOK, pitDeadOK ? '' : 'Pit Dead Volume must be ≤ Pit Capacity', 'D');
+
+        const pumpableValue = parseDec($('#pumpableVal'), { min: VALIDATION_LIMITS.NUMERIC_MIN, label: 'Pumpable Volume' }).value;
+        const pumpable_m3 = U.volume[$('#pumpableUnit').value].toSI(pumpableValue);
+        const pumpableOK = pumpable_m3 <= Math.max(pitCapacity_m3 - pitDead_m3, 0);
+        markInvalid($('#pumpableVal'), pumpableOK, pumpableOK ? '' : 'Pumpable must be ≤ (Capacity - Dead)', 'D');
+
+        // ---- Chemicals (B) ----
+        const codes = [], names = [], lots = [];
+        $$('#tableB tbody tr').forEach(tr => {
+          const codeEl = tr.querySelector('[id^="chemCode"]');
+          const nameEl = tr.querySelector('[id^="chemName"]');
+          const phaseEl = tr.querySelector('[id^="chemPhase"]');
+          const concEl = tr.querySelector('[id^="chemConc"]');
+          const unitEl = tr.querySelector('[id^="chemUnit"]');
+          const lotEl = tr.querySelector('[id^="chemLot"]');
+
+          // Check if row has any data
+          const hasData = (codeEl?.value || '').trim() !== '' || 
+                         (nameEl?.value || '').trim() !== '' || 
+                         (concEl?.value || '').trim() !== '' || 
+                         (lotEl?.value || '').trim() !== '';
+
+          // If row has data, validate required fields (Code, Phase, Concentration, Unit)
+          if (hasData) {
+            // Validate Code
+            const codeVal = (codeEl?.value || '').trim();
+            if (codeVal === '') {
+              markInvalid(codeEl, false, 'Chemical Code is required when row has data', 'B', true);
+            } else {
+              const codeOk = /^[\x20-\x7E]*$/.test(codeVal);
+              markInvalid(codeEl, codeOk, codeOk ? '' : 'Only ASCII printable characters allowed', 'B', true);
+            }
+
+            // Validate Concentration
+            const concVal = (concEl?.value || '').trim();
+            if (concVal === '') {
+              markInvalid(concEl, false, 'Concentration is required when row has data', 'B', true);
+            } else {
+              markInvalid(concEl, true, '', 'B', false);
+            }
+
+            // Phase is always valid (has default value)
+            markInvalid(phaseEl, true, '', 'B', false);
+            
+            // Unit is always valid (has default value)
+            markInvalid(unitEl, true, '', 'B', false);
+          } else {
+            // Row is empty, no validation needed
+            markInvalid(codeEl, true, '', 'B', false);
+            markInvalid(concEl, true, '', 'B', false);
+            markInvalid(phaseEl, true, '', 'B', false);
+            markInvalid(unitEl, true, '', 'B', false);
+          }
+
+          // Validate Name and LOT for ASCII only (regardless of whether row has data)
+          [nameEl, lotEl].forEach(el => {
+            if (!el) return;
+            const val = el.value || '';
+            if (val.trim() !== '') {
+              const ok = /^[\x20-\x7E]*$/.test(val);
+              markInvalid(el, ok, ok ? '' : 'Only ASCII printable characters allowed', 'B', true);
+            } else {
+              markInvalid(el, true, '', 'B', false);
+            }
+          });
+
+          const norm = s => (s || '').trim().toLowerCase();
+          codes.push({ el: codeEl, key: norm(codeEl?.value) });
+          names.push({ el: nameEl, key: norm(nameEl?.value) });
+          lots.push({ el: lotEl, key: norm(lotEl?.value) });
+        });
+        function enforceUnique(list, label) {
+          const seen = new Map();
+          list.forEach(({ el, key }) => {
+            if (!key) return; // ignore empty
+            if (seen.has(key)) {
+              markInvalid(el, false, `${label}: must be unique (trimmed, case-insensitive)`, 'B', true);
+              markInvalid(seen.get(key), false, `${label}: duplicate of another row`, 'B', true);
+            } else {
+              markInvalid(el, true, '', 'B', false);
+              seen.set(key, el);
+            }
+          });
+        }
+        enforceUnique(codes, 'Chemical Code');
+        enforceUnique(names, 'Chemical Name');
+        enforceUnique(lots, 'LOT Number');
+
+        // finally, show/hide section headings based on content
+        document.querySelectorAll('.err-section').forEach(sec => {
+          const ul = sec.querySelector('ul'); sec.style.display = (ul && ul.children.length) ? '' : 'none';
+        });
+
+        // Update validation status indicators
+        updateValidationStatus();
+      }
+
+      // wire - use capturing phase and check for duplicates
+      if (!document._validationWired) {
+        document.addEventListener('input', () => { validateAll(); });
+        document.addEventListener('change', () => { validateAll(); });
+        document._validationWired = true;
+      }
+      
+      // Expose validateAll globally
+      window.validateAll = validateAll;
+      
+      // Run initial validation when DOM is ready or immediately if already loaded
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => { validateAll(); }, { once: true });
+      } else {
+        validateAll();
+      }
+    })();
+
+    /* ===== Wire compute ===== */
+    (function wireGlobalCompute() {
+      // Prevent duplicate listeners with flag
+      [
+        '#densityVal', '#densityUnit',
+        '#mixFluidConc', '#mixFluidConcUnit',
+        '#mixWaterConc', '#mixWaterConcUnit',
+        '#solidsVolPercent',
+        '#waterType', '#waterDensityVal', '#waterDensityUnit',
+        '#waterConc', '#waterConcUnit',
+        '#pitName', '#pitCapacityVal', '#pitCapacityUnit', '#pitDeadVal', '#pitDeadUnit',
+        '#pumpableVal', '#pumpableUnit', '#totalUnit',
+        '#outDp'
+      ].forEach(sel => {
+        const el = $(sel); 
+        if (!el || el._computeWired) return;
+        
+        el.addEventListener('input', compute);
+        el.addEventListener('change', compute);
+        el._computeWired = true;
+      });
+    })();
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const tbody = document.querySelector('#tableB tbody');
+      if (tbody && !tbody._computeWired) {
+        tbody.addEventListener('input', compute);
+        tbody.addEventListener('change', compute);
+        tbody._computeWired = true;
+      }
+
+      compute(); // initial render
+    }, { once: true });
+    
+    // If DOM is already loaded, run immediately
+    if (document.readyState !== 'loading') {
+      const tbody = document.querySelector('#tableB tbody');
+      if (tbody && !tbody._computeWired) {
+        tbody.addEventListener('input', compute);
+        tbody.addEventListener('change', compute);
+        tbody._computeWired = true;
+      }
+      compute();
+    }
+
+  </script>
+</body>
+
+</html>
